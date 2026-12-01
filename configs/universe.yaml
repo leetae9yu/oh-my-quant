@@ -1,0 +1,54 @@
+# Investor profile (decided 2026-09-25)
+investor:
+  account: us_direct          # US-listed ETFs held directly from a Korean brokerage account
+  base_currency: KRW          # contributions made in KRW; FX (USD/KRW) is part of the result
+  tax:
+    capital_gains_rate: 0.22  # overseas stock CGT incl. local tax
+    annual_exemption_krw: 2500000
+    dividend_withholding: 0.15
+  costs:                      # decided 2026-09-30; applies to new experiments
+    fx_base_spread: 0.01      # assumed broker base USD/KRW spread vs 매매기준율, one-way
+    fx_preferential: 0.50     # conservative 50% 환율우대
+    fx_spread: 0.005          # = base * (1 - preferential); engine fx_spread per conversion
+
+backtest:
+  start: 1999-04-01           # data collection/panel history; not the comparison start
+  benchmark_first_month: 2000-01-01  # first KRW funding before the dot-com crash
+  return_metric: after_tax_krw_xirr   # required for future return comparisons; not yet available for all pre-inception proxies
+  observation_timezone: Asia/Seoul # US 16:00 ET close = next morning 05:00/06:00 KST
+  validation_start: 2007-06-01  # from here every sleeve is a real ETF (no proxies)
+  benchmarks:
+    return_floor: SPX         # after-tax KRW XIRR lower bound (SPY-only DCA)
+    return_ceiling: NDX       # after-tax KRW XIRR upper bound (QQQ-only DCA)
+    risk_ceiling: SPX         # lower vol / MDD / CVaR than SPY-only DCA
+
+# Data sources (probed 2026-09-25). FRED is unreachable from this host.
+# WRDS: crsp.dsf_v2 readable through 2025-12-31; crsp_a_indexes / crsp_a_treasuries /
+# crsp_q_mutualfunds are permission-denied.
+sources:
+  etf_returns: wrds:crsp.dsf_v2          # dlyret = total return incl. distributions
+  fx: wrds:comp.g_exrt_dly               # GBP-based; USDKRW = rate(KRW) / rate(USD)
+  rates: treasury.gov daily yield curve  # 3 Mo -> T-bill proxy, 20 Yr -> long-bond proxy
+  gold: lbma:gold_pm                     # LBMA Gold Price PM, USD
+
+# Each sleeve: live ETF(s) keyed by CRSP permno, plus a proxy for dates before the ETF existed.
+# proxy_fee: annual expense ratio (approx.) deducted from the proxy so it resembles the ETF.
+assets:
+  CASH:
+    etfs: {SGOV: 19383, BIL: 92027}   # SGOV 2020-05-28, BIL 2007-05-30; BIL used until SGOV exists
+    proxy: treasury_3m_accrual
+    proxy_fee: 0.0014
+  LTT:
+    etfs: {TLT: 89468}                # 2002-07-26
+    proxy: treasury_20y_synthetic     # yield carry + duration * yield change
+    proxy_fee: 0.0015
+  GOLD:
+    etfs: {GLD: 90448}                # 2004-11-18
+    proxy: lbma_gold_pm
+    proxy_fee: 0.0040
+  SPX:
+    etfs: {SPY: 84398}                # 1993-01-29, no proxy needed from 1999
+    proxy: null
+  NDX:
+    etfs: {QQQ: 86755}                # 1999-03-10 (ticker QQQQ 2004-2011; permno is stable)
+    proxy: null
